@@ -1,0 +1,226 @@
+import timeit
+import random
+
+
+def insertion_sort(arr):
+    for i in range(1, len(arr)):
+        key = arr[i]
+        j = i - 1
+        while j >= 0 and arr[j] > key:
+            arr[j + 1] = arr[j]
+            j -= 1
+        arr[j + 1] = key
+    return arr
+
+
+def merge_sort(arr):
+    if len(arr) <= 1:
+        return arr
+
+    mid = len(arr) // 2
+    left = merge_sort(arr[:mid])
+    right = merge_sort(arr[mid:])
+
+    return merge(left, right)
+
+
+def merge(left, right):
+    result = []
+    i = j = 0
+
+    while i < len(left) and j < len(right):
+        if left[i] <= right[j]:
+            result.append(left[i])
+            i += 1
+        else:
+            result.append(right[j])
+            j += 1
+
+    result.extend(left[i:])
+    result.extend(right[j:])
+
+    return result
+
+
+def timsort(arr):
+    return sorted(arr)
+
+
+def generate_random_array(size):
+    return [random.randint(0, 100000) for _ in range(size)]
+
+
+def generate_sorted_array(size):
+    return list(range(size))
+
+
+def generate_reverse_sorted_array(size):
+    return list(range(size, 0, -1))
+
+
+def generate_partially_sorted_array(size):
+    arr = list(range(size))
+    num_swaps = size // 10
+    for _ in range(num_swaps):
+        i, j = random.randint(0, size - 1), random.randint(0, size - 1)
+        arr[i], arr[j] = arr[j], arr[i]
+    return arr
+
+
+def measure_time(sort_func, arr, number=5):
+    timer = timeit.Timer(lambda: sort_func(arr.copy()))
+    total_time = timer.timeit(number=number)
+    return (total_time / number) * 1000
+
+
+def run_comparison():
+    print("=" * 70)
+    print("ПОРІВНЯННЯ АЛГОРИТМІВ СОРТУВАННЯ")
+    print("=" * 70)
+    print()
+
+    sizes_small = [100, 500, 1000, 2000]
+    sizes_large = [5000, 10000, 20000]
+
+    data_generators = {
+        "Випадковий масив": generate_random_array,
+        "Відсортований масив": generate_sorted_array,
+        "Зворотно відсортований": generate_reverse_sorted_array,
+        "Частково відсортований": generate_partially_sorted_array,
+    }
+
+    algorithms = {
+        "Вставками": insertion_sort,
+        "Злиттям": merge_sort,
+        "Timsort": timsort,
+    }
+
+    all_results = {}
+
+    for data_name, generator in data_generators.items():
+        print(f"\n{'─' * 70}")
+        print(f"Тип даних: {data_name}")
+        print(f"{'─' * 70}")
+        print(f"{'Розмір':<12} {'Вставками (мс)':<18} {'Злиттям (мс)':<18} {'Timsort (мс)':<18}")
+        print("-" * 70)
+
+        all_results[data_name] = {}
+
+        for size in sizes_small + sizes_large:
+            arr = generator(size)
+            results = {}
+
+            for algo_name, algo_func in algorithms.items():
+                if algo_name == "Вставками" and size > 2000:
+                    results[algo_name] = None
+                else:
+                    results[algo_name] = measure_time(algo_func, arr)
+
+            all_results[data_name][size] = results
+
+            insertion_str = f"{results['Вставками']:.4f}" if results['Вставками'] else "---"
+            merge_str = f"{results['Злиттям']:.4f}"
+            timsort_str = f"{results['Timsort']:.4f}"
+
+            print(f"{size:<12} {insertion_str:<18} {merge_str:<18} {timsort_str:<18}")
+
+    return all_results
+
+
+def analyze_results(results):
+    print("\n")
+    print("=" * 70)
+    print("АНАЛІЗ РЕЗУЛЬТАТІВ")
+    print("=" * 70)
+
+    print("""
+ТЕОРЕТИЧНА СКЛАДНІСТЬ АЛГОРИТМІВ:
+
+┌────────────────────┬─────────────┬─────────────┬─────────────┐
+│ Алгоритм           │ Найкращий   │ Середній    │ Найгірший   │
+├────────────────────┼─────────────┼─────────────┼─────────────┤
+│ Сортування вставками │ O(n)       │ O(n²)       │ O(n²)       │
+│ Сортування злиттям   │ O(n log n) │ O(n log n)  │ O(n log n)  │
+│ Timsort              │ O(n)       │ O(n log n)  │ O(n log n)  │
+└────────────────────┴─────────────┴─────────────┴─────────────┘
+""")
+
+    print("ЕМПІРИЧНІ СПОСТЕРЕЖЕННЯ:")
+    print()
+
+    random_data = results.get("Випадковий масив", {})
+    if 1000 in random_data:
+        r = random_data[1000]
+        if r['Вставками']:
+            speedup_vs_insertion = r['Вставками'] / r['Timsort']
+            speedup_merge_vs_insertion = r['Вставками'] / r['Злиттям']
+            print(f"  1. На випадковому масиві (1000 елементів):")
+            print(f"     - Timsort швидший за вставки у {speedup_vs_insertion:.1f}x разів")
+            print(f"     - Злиття швидше за вставки у {speedup_merge_vs_insertion:.1f}x разів")
+
+    sorted_data = results.get("Відсортований масив", {})
+    if 1000 in sorted_data:
+        r = sorted_data[1000]
+        print(f"\n  2. На відсортованому масиві (1000 елементів):")
+        print(f"     - Вставки: {r['Вставками']:.4f} мс (O(n) - найкращий випадок)")
+        print(f"     - Злиття: {r['Злиттям']:.4f} мс (O(n log n) - завжди однаково)")
+        print(f"     - Timsort: {r['Timsort']:.4f} мс (O(n) - розпізнає відсортовані дані)")
+
+    partial_data = results.get("Частково відсортований", {})
+    if 1000 in partial_data:
+        r = partial_data[1000]
+        print(f"\n  3. На частково відсортованому масиві (1000 елементів):")
+        print(f"     - Timsort: {r['Timsort']:.4f} мс")
+        print(f"     - Злиття: {r['Злиттям']:.4f} мс")
+        if r['Timsort'] < r['Злиттям']:
+            print(f"     -> Timsort використовує існуючий порядок!")
+
+    if 10000 in random_data:
+        r = random_data[10000]
+        print(f"\n  4. Масштабування на великих даних (10000 елементів):")
+        print(f"     - Злиття: {r['Злиттям']:.4f} мс")
+        print(f"     - Timsort: {r['Timsort']:.4f} мс")
+        if r['Timsort'] < r['Злиттям']:
+            print(f"     -> Timsort швидший у {r['Злиттям']/r['Timsort']:.2f}x разів")
+
+
+def print_conclusions():
+    print("""
+================================================================================
+                              ВИСНОВКИ
+================================================================================
+
+ЧОМУ TIMSORT ЕФЕКТИВНІШИЙ:
+
+1. ГІБРИДНИЙ ПІДХІД:
+   Timsort поєднує переваги обох алгоритмів:
+   - Сортування вставками - ефективне для малих масивів та майже відсортованих даних
+   - Сортування злиттям - ефективне для великих масивів
+
+2. АДАПТИВНІСТЬ:
+   - Timsort шукає "runs" - послідовності елементів, що вже впорядковані
+   - Використовує ці послідовності для оптимізації злиття
+   - На реальних даних часто є частково відсортовані ділянки
+
+3. ОПТИМІЗАЦІЇ:
+   - Використовує сортування вставками для блоків до 64 елементів
+   - Мінімізує кількість порівнянь та переміщень
+   - Стабільний алгоритм (зберігає порядок рівних елементів)
+
+4. ПРАКТИЧНІ РЕЗУЛЬТАТИ:
+   - На випадкових даних: Timsort значно швидший за вставки
+   - На відсортованих даних: Timsort швидший за злиття (O(n))
+   - На частково відсортованих: Timsort найшвидший
+
+РЕКОМЕНДАЦІЯ:
+   Завжди використовуйте вбудовані функції sorted() та list.sort() в Python.
+   Вони оптимізовані, протестовані та працюють ефективніше власних реалізацій.
+
+================================================================================
+""")
+
+
+if __name__ == "__main__":
+    results = run_comparison()
+    analyze_results(results)
+    print_conclusions()
